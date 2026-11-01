@@ -3,7 +3,7 @@ import type { Metadata, Viewport } from 'next'
 import './globals.css'
 
 export const metadata: Metadata = {
-  title: 'Sohag Student Hub',
+  title: 'Tareeqi',
   description: 'A calm, offline-friendly study companion for students in Sohag, Egypt.',
   generator: 'v0.app',
   icons: {

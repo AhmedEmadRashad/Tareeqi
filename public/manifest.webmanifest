@@ -1,0 +1,13 @@
+{
+  "name": "Tareeqi — Learn. Ride. Grow.",
+  "short_name": "Tareeqi",
+  "description": "A focused learning companion for students.",
+  "start_url": "/dashboard",
+  "display": "standalone",
+  "background_color": "#f7faf9",
+  "theme_color": "#006b5e",
+  "icons": [
+    { "src": "/icon-light-32x32.png", "sizes": "32x32", "type": "image/png", "purpose": "any" },
+    { "src": "/apple-icon.png", "sizes": "180x180", "type": "image/png", "purpose": "any maskable" }
+  ]
+}

@@ -29,7 +29,7 @@ export async function PATCH(request: Request) {
     const session = await StudySession.findOne({ _id: parsed.data.sessionId, userId: user.id, endedAt: null })
     if (!session) return NextResponse.json({ error: "Session not found or already completed." }, { status: 404 })
     const endedAt = new Date()
-    const elapsed = Math.max(0, Math.min(8 * 60 * 60, Math.floor((endedAt.getTime() - new Date(session.startedAt).getTime()) / 1000)))
+    const elapsed = Math.max(0, Math.min(10 * 60, Math.floor((endedAt.getTime() - new Date(session.startedAt).getTime()) / 1000)))
     session.endedAt = endedAt
     session.activeSeconds = elapsed
     await session.save()

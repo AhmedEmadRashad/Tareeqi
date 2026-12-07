@@ -59,7 +59,7 @@ export type AnalyticsData = {
 
 export type DashboardData = {
   profile: { studentCode: string; displayName: string; dailyGoalMinutes: number } | null
-  metrics: { totalCards: number; dueToday: number; reviewsThisWeek: number; accuracy: number | null; streak: number; minutesThisWeek: number; goalProgress: number }
+  metrics: { totalCards: number; totalReviews: number; reviewsToday: number; dueToday: number; reviewsThisWeek: number; accuracy: number | null; streak: number; minutesThisWeek: number; minutesToday: number; goalProgress: number }
   activity: Array<{ date: string; count: number }>
   weakTopics: Array<{ subject: string; topic: string; reviews: number; accuracy: number }>
   nextTasks: Array<{ id: string; title: string; subject: string; dueAt: string; priority: string }>

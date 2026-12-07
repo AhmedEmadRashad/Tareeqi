@@ -3,7 +3,19 @@ import { getRequestUser } from "@/lib/auth-session"
 import { connectMongo } from "@/lib/mongo"
 import { RateLimit } from "@/lib/models"
 
+function hasSafeRequestOrigin(request: Request) {
+  if (["GET", "HEAD", "OPTIONS"].includes(request.method.toUpperCase())) return true
+  const origin = request.headers.get("origin")
+  if (!origin) return false
+  try {
+    return new URL(origin).origin === new URL(request.url).origin
+  } catch {
+    return false
+  }
+}
+
 export async function getAuthorizedUser(request: Request) {
+  if (!hasSafeRequestOrigin(request)) return null
   const user = await getRequestUser(request)
   if (!user) return null
   await connectMongo()

@@ -1,10 +1,10 @@
 "use client"
 
-import { useEffect, useMemo, useRef, useState, type FormEvent } from "react"
+import { useCallback, useEffect, useMemo, useRef, useState, type FormEvent } from "react"
 import Link from "next/link"
 import useSWR from "swr"
 import { toast } from "sonner"
-import { BookOpen, Check, ChevronLeft, ChevronRight, Clock3, CloudOff, Edit3, Plus, RotateCcw, Sparkles, Trash2, Wifi, X } from "lucide-react"
+import { BookOpen, Check, Clock3, CloudOff, Edit3, Plus, RotateCcw, Sparkles, Trash2, Volume2, Wifi, X } from "lucide-react"
 import { Button } from "@/components/ui/button"
 import { Badge } from "@/components/ui/badge"
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card"
@@ -39,6 +39,8 @@ export function FlashcardsView({ userId, locale = "en", commuteLimit }: { userId
   const [editingId, setEditingId] = useState<string | null>(null)
   const [savingCard, setSavingCard] = useState(false)
   const responseStartedAt = useRef<number>(Date.now())
+  const sessionIdRef = useRef<string | null>(null)
+  const sessionStartPromiseRef = useRef<Promise<void> | null>(null)
   const [form, setForm] = useState<CardForm>({ subject: "Physics", topic: "", question: "", answer: "" })
   const t = (en: string, ar: string) => isArabic ? ar : en
   const cards = data ?? cachedCards
@@ -73,7 +75,57 @@ export function FlashcardsView({ userId, locale = "en", commuteLimit }: { userId
   useEffect(() => {
     setRevealed(false)
     responseStartedAt.current = Date.now()
+    if ("speechSynthesis" in window) window.speechSynthesis.cancel()
   }, [active?.id])
+
+  const finishStudySession = useCallback(async () => {
+    await sessionStartPromiseRef.current
+    const sessionId = sessionIdRef.current
+    if (!sessionId) return
+    sessionIdRef.current = null
+    await fetch("/api/sessions", {
+      method: "PATCH",
+      credentials: "same-origin",
+      keepalive: true,
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ sessionId }),
+    }).catch(() => undefined)
+  }, [])
+
+  useEffect(() => {
+    window.addEventListener("pagehide", finishStudySession)
+    return () => {
+      window.removeEventListener("pagehide", finishStudySession)
+      void finishStudySession()
+    }
+  }, [finishStudySession])
+
+  async function beginStudySession() {
+    if (sessionIdRef.current || !navigator.onLine) return
+    if (sessionStartPromiseRef.current) return sessionStartPromiseRef.current
+    const startPromise = (async () => {
+      try {
+        const result = await jsonBody<{ id: string }>("/api/sessions", "POST", { mode: commuteLimit ? "commute" : "study" })
+        sessionIdRef.current = result.id
+      } catch {
+        // Keep reviewing available even if session tracking is temporarily unavailable.
+      }
+    })()
+    sessionStartPromiseRef.current = startPromise
+    await startPromise
+    sessionStartPromiseRef.current = null
+  }
+
+  function speakText(text: string) {
+    if (!("speechSynthesis" in window)) {
+      toast.error(t("Audio playback isn’t available in this browser.", "تشغيل الصوت غير متاح في هذا المتصفح."))
+      return
+    }
+    window.speechSynthesis.cancel()
+    const utterance = new SpeechSynthesisUtterance(text)
+    utterance.lang = isArabic ? "ar-EG" : "en-US"
+    window.speechSynthesis.speak(utterance)
+  }
 
   async function submitCard(event: FormEvent<HTMLFormElement>) {
     event.preventDefault()
@@ -127,6 +179,7 @@ export function FlashcardsView({ userId, locale = "en", commuteLimit }: { userId
 
   async function rateCard(rating: QueuedReview["rating"]) {
     if (!active || reviewing) return
+    await beginStudySession()
     setReviewing(true)
     const review: QueuedReview = {
       cardId: active.id,
@@ -154,6 +207,7 @@ export function FlashcardsView({ userId, locale = "en", commuteLimit }: { userId
       }
     }
     setReviewedIds((previous) => new Set(previous).add(active.id))
+    void finishStudySession()
     setRevealed(false)
     setReviewing(false)
   }
@@ -194,10 +248,10 @@ export function FlashcardsView({ userId, locale = "en", commuteLimit }: { userId
           <Badge variant="secondary">{active.subject} · {active.topic}</Badge>
         </div>
         <CardContent className="flex min-h-[320px] flex-col justify-between gap-8 p-5 sm:min-h-[360px] sm:p-8">
-          <div className="flex items-center justify-between text-xs text-muted-foreground"><span className="flex items-center gap-1.5"><Clock3 className="size-3.5" />{t("Due for review", "حان وقت المراجعة")}</span><span>{Math.max(1, Math.round(active.intervalDays))} {t("day interval", "يوم بين المراجعات")}</span></div>
-          <div className="mx-auto w-full max-w-3xl text-center"><p className="text-pretty text-2xl font-semibold leading-relaxed tracking-tight sm:text-3xl">{active.question}</p>{revealed && <div className="mx-auto mt-6 max-w-2xl rounded-2xl bg-primary/5 px-5 py-5 text-lg leading-relaxed text-foreground">{active.answer}</div>}</div>
+          <div className="flex items-center justify-between gap-3 text-xs text-muted-foreground"><span className="flex items-center gap-1.5"><Clock3 className="size-3.5" />{t("Due for review", "حان وقت المراجعة")}</span><div className="flex items-center gap-2"><span>{Math.max(1, Math.round(active.intervalDays))} {t("day interval", "يوم بين المراجعات")}</span>{commuteLimit && <Button variant="outline" size="sm" onClick={() => speakText(active.question)}><Volume2 className="size-4" data-icon="inline-start" />{t("Listen", "استمع")}</Button>}</div></div>
+          <div className="mx-auto w-full max-w-3xl text-center"><p className="text-pretty text-2xl font-semibold leading-relaxed tracking-tight sm:text-3xl">{active.question}</p>{revealed && <div className="mx-auto mt-6 max-w-2xl rounded-2xl bg-primary/5 px-5 py-5 text-lg leading-relaxed text-foreground"><p>{active.answer}</p>{commuteLimit && <Button variant="ghost" size="sm" className="mt-3" onClick={() => speakText(active.answer)}><Volume2 className="size-4" data-icon="inline-start" />{t("Listen to answer", "استمع إلى الإجابة")}</Button>}</div>}</div>
           <div className="flex flex-col gap-3">
-            {!revealed ? <Button onClick={() => setRevealed(true)} size="lg" className="h-12 w-full">{t("Show answer", "اعرض الإجابة")}</Button> : <div className="grid gap-2 sm:grid-cols-3"><Button variant="outline" className="h-12 border-destructive/30 text-destructive hover:bg-destructive/5" onClick={() => rateCard("missed")} disabled={reviewing}><X className="size-4" data-icon="inline-start" />{t("Missed · 1 min", "لم أتذكر · دقيقة")}</Button><Button variant="secondary" className="h-12" onClick={() => rateCard("hard")} disabled={reviewing}>{t("Hard · 1.2×", "صعب · ١٫٢×")}</Button><Button className="h-12" onClick={() => rateCard("easy")} disabled={reviewing}><Check className="size-4" data-icon="inline-start" />{t("Easy · 2.5×", "سهل · ٢٫٥×")}</Button></div>}
+            {!revealed ? <Button onClick={() => { setRevealed(true); void beginStudySession() }} size="lg" className="h-12 w-full">{t("Show answer", "اعرض الإجابة")}</Button> : <div className="grid gap-2 sm:grid-cols-3"><Button variant="outline" className="h-12 border-destructive/30 text-destructive hover:bg-destructive/5" onClick={() => rateCard("missed")} disabled={reviewing}><X className="size-4" data-icon="inline-start" />{t("Missed · 1 min", "لم أتذكر · دقيقة")}</Button><Button variant="secondary" className="h-12" onClick={() => rateCard("hard")} disabled={reviewing}>{t("Hard · 1.2×", "صعب · ١٫٢×")}</Button><Button className="h-12" onClick={() => rateCard("easy")} disabled={reviewing}><Check className="size-4" data-icon="inline-start" />{t("Easy · 2.5×", "سهل · ٢٫٥×")}</Button></div>}
             {commuteLimit && <p className="text-center text-xs text-muted-foreground">{t("Commute session limit", "حد جلسة الرحلة")}: {commuteLimit} {t("cards", "بطاقات")}</p>}
           </div>
         </CardContent>

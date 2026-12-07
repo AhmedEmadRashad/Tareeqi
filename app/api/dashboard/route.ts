@@ -14,15 +14,18 @@ export async function GET(request: Request) {
     const today = new Date(Date.UTC(now.getUTCFullYear(), now.getUTCMonth(), now.getUTCDate()))
     const sevenDaysAgo = new Date(today.getTime() - 6 * 24 * 60 * 60 * 1000)
     const sixtyDaysAgo = new Date(today.getTime() - 60 * 24 * 60 * 60 * 1000)
-    const [profile, totalCards, dueToday, reviews, recentReviews, nextTasks, upcomingExams, sessions] = await Promise.all([
+    const [profile, totalCards, totalReviews, reviewsToday, dueToday, reviews, recentReviews, nextTasks, upcomingExams, sessions, todaySessions] = await Promise.all([
       Profile.findOne({ userId: user.id }).select("studentCode displayName dailyGoalMinutes").lean(),
       StudyCard.countDocuments({ userId: user.id }),
+      Review.countDocuments({ userId: user.id }),
+      Review.countDocuments({ userId: user.id, reviewedAt: { $gte: today } }),
       StudyCard.countDocuments({ userId: user.id, dueAt: { $lte: now } }),
       Review.find({ userId: user.id, reviewedAt: { $gte: sevenDaysAgo } }).select("subject topic rating reviewedAt").lean(),
       Review.find({ userId: user.id, reviewedAt: { $gte: sixtyDaysAgo } }).select("reviewedAt").sort({ reviewedAt: -1 }).lean(),
       StudyTask.find({ userId: user.id, completedAt: null, dueAt: { $gte: today } }).select("title subject dueAt priority").sort({ dueAt: 1 }).limit(4).lean(),
       Exam.find({ userId: user.id, examAt: { $gte: today } }).select("title subject examAt").sort({ examAt: 1 }).limit(4).lean(),
       StudySession.find({ userId: user.id, startedAt: { $gte: sevenDaysAgo } }).select("startedAt activeSeconds").lean(),
+      StudySession.find({ userId: user.id, startedAt: { $gte: today } }).select("activeSeconds").lean(),
     ])
 
     const dayMap = new Map<string, number>()
@@ -64,17 +67,21 @@ export async function GET(request: Request) {
     })).sort((a, b) => a.accuracy - b.accuracy).slice(0, 4)
 
     const secondsThisWeek = sessions.reduce((sum, session) => sum + (session.activeSeconds ?? 0), 0)
-    const progress = profile?.dailyGoalMinutes ? Math.min(100, Math.round((secondsThisWeek / 60 / profile.dailyGoalMinutes) * 100)) : 0
+    const secondsToday = todaySessions.reduce((sum, session) => sum + (session.activeSeconds ?? 0), 0)
+    const progress = profile?.dailyGoalMinutes ? Math.min(100, Math.round((secondsToday / 60 / profile.dailyGoalMinutes) * 100)) : 0
 
     return NextResponse.json({
       profile: profile ? { studentCode: profile.studentCode, displayName: profile.displayName, dailyGoalMinutes: profile.dailyGoalMinutes } : null,
       metrics: {
         totalCards,
+        totalReviews,
+        reviewsToday,
         dueToday,
         reviewsThisWeek: outcomes.total,
         accuracy: outcomes.total ? Math.round((outcomes.points / outcomes.total) * 100) : null,
         streak,
         minutesThisWeek: Math.round(secondsThisWeek / 60),
+        minutesToday: Math.round(secondsToday / 60),
         goalProgress: progress,
       },
       activity,

@@ -11,8 +11,7 @@ const uri = getMongoUri()
 
 declare global {
   var tareeqiMongoClient: MongoClient | undefined
-  var tareeqiMongoConnectPromise: Promise<unknown> | undefined
-  var tareeqiMongooseConnectPromise: Promise<unknown> | undefined
+  var tareeqiMongoConnectPromise: Promise<MongoClient> | undefined
 }
 
 export const mongoClient = globalThis.tareeqiMongoClient ?? new MongoClient(uri, { maxPoolSize: 10 })
@@ -21,10 +20,7 @@ globalThis.tareeqiMongoClient = mongoClient
 
 export async function connectMongo() {
   globalThis.tareeqiMongoConnectPromise ??= mongoClient.connect()
-  globalThis.tareeqiMongooseConnectPromise ??= mongoose.connect(uri, { maxPoolSize: 10 })
-  await Promise.all([
-    globalThis.tareeqiMongoConnectPromise,
-    globalThis.tareeqiMongooseConnectPromise,
-  ])
+  await globalThis.tareeqiMongoConnectPromise
+  if (mongoose.connection.readyState === 0) mongoose.connection.setClient(mongoClient)
   return mongoose
 }

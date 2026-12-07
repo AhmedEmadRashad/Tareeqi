@@ -19,7 +19,7 @@ import { useWorkspace } from "@/components/workspace/context"
 export function WorkspacePage({ section, commuteLimit }: { section: string; commuteLimit?: number }) {
   const { userId, role, locale, userName, userEmail } = useWorkspace()
   switch (section) {
-    case "dashboard": return <DashboardView locale={locale} />
+    case "dashboard": return <DashboardView locale={locale} userName={userName} />
     case "learning": return <LearningView locale={locale} />
     case "flashcards": return <FlashcardsView userId={userId} locale={locale} commuteLimit={commuteLimit} />
     case "tutor": return <TutorView locale={locale} />

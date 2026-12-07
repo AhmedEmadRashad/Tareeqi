@@ -2,16 +2,15 @@
 
 import { useEffect, useState, type FormEvent } from "react"
 import { useRouter } from "next/navigation"
-import useSWR, { useSWRConfig } from "swr"
+import useSWR from "swr"
 import { toast } from "sonner"
-import { Download, Languages, LoaderCircle, Moon, ShieldCheck, Sun, Trash2, UserRound } from "lucide-react"
+import { Download, Languages, LoaderCircle, ShieldCheck, Trash2, UserRound } from "lucide-react"
 import { authClient } from "@/lib/auth-client"
-import { apiRequest, jsonBody } from "@/lib/client-api"
+import { jsonBody } from "@/lib/client-api"
 import { clearOfflineUserCache } from "@/lib/offline-cache"
 import { useWorkspace } from "@/components/workspace/context"
 import { fetcher } from "@/components/workspace/data"
 import { Button } from "@/components/ui/button"
-import { Badge } from "@/components/ui/badge"
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card"
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog"
 import { Field, FieldContent, FieldDescription, FieldGroup, FieldLabel } from "@/components/ui/field"
@@ -34,7 +33,6 @@ export function SettingsView({ userName, userEmail, locale = "en" }: { userName:
   const router = useRouter()
   const { userId } = useWorkspace()
   const { data: profile, error, isLoading, mutate } = useSWR<Profile>("/api/profile", fetcher)
-  const { mutate: mutateCache } = useSWRConfig()
   const [displayName, setDisplayName] = useState(userName)
   const [goal, setGoal] = useState(30)
   const [subjects, setSubjects] = useState("")
@@ -55,7 +53,7 @@ export function SettingsView({ userName, userEmail, locale = "en" }: { userName:
     setSubjects(profile.favoriteSubjects.join(", "))
     setLocaleSetting(profile.locale)
     setTheme(profile.theme)
-    setNotifications(profile.notificationPreferences)
+    setNotifications(profile.notificationPreferences ?? { studyReminders: true, examReminders: true, communityUpdates: true })
   }, [profile])
 
   async function saveSettings(event: FormEvent<HTMLFormElement>) {
@@ -71,7 +69,6 @@ export function SettingsView({ userName, userEmail, locale = "en" }: { userName:
         notificationPreferences: notifications,
       })
       await mutate()
-      await mutateCache("/api/profile")
       toast.success(t("Settings saved.", "تم حفظ الإعدادات."))
     } catch (cause) {
       toast.error(cause instanceof Error ? cause.message : t("Couldn’t save settings.", "تعذر حفظ الإعدادات."))

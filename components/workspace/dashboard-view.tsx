@@ -12,7 +12,7 @@ import { Bar, BarChart, CartesianGrid, ResponsiveContainer, Tooltip, XAxis } fro
 import { fetcher, formatDate, todayLabel } from "@/components/workspace/data"
 import type { DashboardData } from "@/components/workspace/types"
 
-export function DashboardView({ locale = "en" }: { locale?: "en" | "ar" }) {
+export function DashboardView({ locale = "en", userName }: { locale?: "en" | "ar"; userName?: string }) {
   const isArabic = locale === "ar"
   const { data, error, isLoading } = useSWR<DashboardData>("/api/dashboard", fetcher)
   const t = (english: string, arabic: string) => isArabic ? arabic : english
@@ -28,7 +28,7 @@ export function DashboardView({ locale = "en" }: { locale?: "en" | "ar" }) {
       <div className="flex flex-col justify-between gap-4 sm:flex-row sm:items-end">
         <div>
           <p className="text-sm font-medium text-primary">{todayLabel(locale)}</p>
-          <h1 className="mt-2 text-balance text-3xl font-semibold tracking-tight sm:text-4xl">{t("A little progress adds up.", "التقدم البسيط يصنع فرقًا.")}</h1>
+          <h1 className="mt-2 text-balance text-3xl font-semibold tracking-tight sm:text-4xl">{userName ? t(`Welcome back, ${userName.split(" ")[0]}.`, `مرحبًا بعودتك، ${userName.split(" ")[0]}.`) : t("A little progress adds up.", "التقدم البسيط يصنع فرقًا.")}</h1>
           <p className="mt-2 text-muted-foreground">{t("Pick up where you left off, or start with one small review.", "تابع من حيث توقفت أو ابدأ بمراجعة قصيرة.")}</p>
         </div>
         <div className="flex flex-wrap gap-2">
@@ -54,7 +54,7 @@ export function DashboardView({ locale = "en" }: { locale?: "en" | "ar" }) {
         <CardContent className="flex flex-col gap-4 p-5 sm:flex-row sm:items-center sm:justify-between sm:p-6">
           <div className="flex items-start gap-3">
             <span className="flex size-10 shrink-0 items-center justify-center rounded-xl bg-primary/10 text-primary"><Target className="size-5" /></span>
-            <div><p className="font-semibold">{t("Your daily goal", "هدفك اليومي")}</p><p className="mt-1 text-sm text-muted-foreground">{t("A small session is enough to keep learning moving.", "جلسة قصيرة تكفي لمواصلة التعلم.")}</p><p className="mt-2 text-xs text-muted-foreground">{metrics?.minutesThisWeek ?? 0} {t("minutes this week", "دقيقة هذا الأسبوع")}</p></div>
+            <div><p className="font-semibold">{t("Your daily goal", "هدفك اليومي")}</p><p className="mt-1 text-sm text-muted-foreground">{t("A small session is enough to keep learning moving.", "جلسة قصيرة تكفي لمواصلة التعلم.")}</p><p className="mt-2 text-xs text-muted-foreground">{metrics?.minutesToday ?? 0} {t("minutes today", "دقيقة اليوم")}</p></div>
           </div>
           <div className="w-full sm:max-w-56">
             <div className="mb-2 flex justify-between text-xs"><span>{t("Today’s progress", "تقدم اليوم")}</span><span>{metrics?.goalProgress ?? 0}%</span></div>
